@@ -1,0 +1,256 @@
+using PlayniteAchievements.Models;
+using PlayniteAchievements.Models.Achievements;
+using PlayniteAchievements.Providers;
+using PlayniteAchievements.Providers.RetroAchievements.Hashing;
+using PlayniteAchievements.Providers.Settings;
+using PlayniteAchievements.Services;
+using Playnite.SDK;
+using Playnite.SDK.Models;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace PlayniteAchievements.Providers.RetroAchievements
+{
+    internal sealed class RetroAchievementsDataProvider : IDataProvider, IDisposable
+    {
+        private readonly ILogger _logger;
+        private readonly PlayniteAchievementsSettings _settings;
+        private readonly string _pluginUserDataPath;
+        private readonly RetroAchievementsPathResolver _pathResolver;
+        private RetroAchievementsSettings _providerSettings;
+
+        private readonly object _initLock = new object();
+        private RetroAchievementsApiClient _apiClient;
+        private RetroAchievementsHashIndexStore _hashIndexStore;
+        private RetroAchievementsHashCacheStore _hashCacheStore;
+        private RetroAchievementsScanner _scanner;
+
+        private string _clientUsername;
+        private string _clientApiKey;
+        private string _clientLanguage;
+
+        public RetroAchievementsDataProvider(ILogger logger, PlayniteAchievementsSettings settings, IPlayniteAPI playniteApi, string pluginUserDataPath)
+        {
+            _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+            _settings = settings ?? throw new ArgumentNullException(nameof(settings));
+            _pluginUserDataPath = pluginUserDataPath ?? string.Empty;
+            _pathResolver = new RetroAchievementsPathResolver(playniteApi);
+
+            _providerSettings = ProviderRegistry.Settings<RetroAchievementsSettings>();
+        }
+        public string ProviderName => ResourceProvider.GetString("LOCPlayAch_Provider_RetroAchievements");
+        public string ProviderKey => "RetroAchievements";
+        public string ProviderIconKey => "ProviderIconRetroAchievements";
+        public string ProviderColorHex => "#FFD700";
+        public ISessionManager AuthSession => null;
+
+        /// <summary>
+        /// Checks if RetroAchievements authentication is properly configured.
+        /// Requires RaUsername and RaWebApiKey to be present.
+        /// Does NOT check RetroAchievementsEnabled - that is handled by ProviderRegistry.
+        /// </summary>
+        public bool IsAuthenticated
+        {
+            get
+            {
+                var providerSettings = ProviderRegistry.Settings<RetroAchievementsSettings>();
+                return !string.IsNullOrWhiteSpace(providerSettings.RaUsername) &&
+                       !string.IsNullOrWhiteSpace(providerSettings.RaWebApiKey);
+            }
+        }
+
+        public bool IsCapable(Game game)
+        {
+            if (game == null) return false;
+
+            var providerSettings = ProviderRegistry.Settings<RetroAchievementsSettings>();
+            if (!RetroAchievementsCapabilityHelper.HasConfiguredCredentials(providerSettings))
+            {
+                return false;
+            }
+
+            // Manual overrides can bypass local platform and ROM detection.
+            if (TryGetGameIdOverride(game.Id, out _))
+            {
+                return true;
+            }
+
+            var hasResolvedConsole = RaConsoleIdResolver.TryResolve(game, out var consoleId);
+            if (RetroAchievementsCapabilityHelper.CanUseNameFallback(game, providerSettings, hasResolvedConsole))
+            {
+                return true;
+            }
+
+            if (!hasResolvedConsole)
+            {
+                return false;
+            }
+
+            // Standard path: require ROM file
+            var hasher = RaHasherFactory.Create(consoleId, _settings, _logger);
+            if (hasher == null)
+            {
+                return false;
+            }
+
+            return _pathResolver.ResolveCandidateFilePaths(game).Any(p =>
+                !string.IsNullOrWhiteSpace(p) &&
+                (File.Exists(p) || ArchiveUtils.IsArchivePath(p)));
+        }
+
+        public Task<RebuildPayload> RefreshAsync(
+            IReadOnlyList<Game> gamesToRefresh,
+            Action<Game> onGameStarting,
+            Func<Game, GameAchievementData, Task> onGameCompleted,
+            CancellationToken cancel)
+        {
+            EnsureInitialized();
+            return _scanner.RefreshAsync(gamesToRefresh, onGameStarting, onGameCompleted, cancel);
+        }
+
+        private void EnsureInitialized()
+        {
+            var providerSettings = ProviderRegistry.Settings<RetroAchievementsSettings>();
+            var username = providerSettings.RaUsername?.Trim() ?? string.Empty;
+            var apiKey = providerSettings.RaWebApiKey?.Trim() ?? string.Empty;
+            var language = _settings.Persisted.GlobalLanguage?.Trim() ?? string.Empty;
+
+            lock (_initLock)
+            {
+                if (_scanner != null && string.Equals(username, _clientUsername, StringComparison.Ordinal) &&
+                    string.Equals(apiKey, _clientApiKey, StringComparison.Ordinal) &&
+                    string.Equals(language, _clientLanguage, StringComparison.OrdinalIgnoreCase))
+                {
+                    return;
+                }
+
+                _apiClient?.Dispose();
+                _apiClient = new RetroAchievementsApiClient(_logger, username, apiKey, language);
+                _hashIndexStore = new RetroAchievementsHashIndexStore(_logger, _settings, _apiClient, _pluginUserDataPath);
+                _hashCacheStore = new RetroAchievementsHashCacheStore(_logger, _pluginUserDataPath);
+                _scanner = new RetroAchievementsScanner(_logger, _settings, _apiClient, _hashIndexStore, _pathResolver, _hashCacheStore);
+
+                _clientUsername = username;
+                _clientApiKey = apiKey;
+                _clientLanguage = language;
+            }
+        }
+
+        // private bool TryResolveConsoleId(Game game, out int consoleId)
+        //     => RaConsoleIdResolver.TryResolve(game, out consoleId);
+
+        public void Dispose()
+        {
+            _apiClient?.Dispose();
+        }
+
+        internal static bool TryGetGameIdOverride(Guid gameId, out int gameIdOverride)
+        {
+            return GameCustomDataLookup.TryGetRetroAchievementsGameIdOverride(
+                gameId,
+                out gameIdOverride,
+                fallbackSettings: ProviderRegistry.Settings<RetroAchievementsSettings>());
+        }
+
+        /// <summary>
+        /// Checks if a game's platform is supported by RetroAchievements.
+        /// Used by UI to determine if RA override option should be shown.
+        /// This is separate from IsCapable which also requires ROM files.
+        /// </summary>
+        public static bool CanSetOverride(Game game)
+        {
+            return RetroAchievementsCapabilityHelper.CanSetOverride(game);
+        }
+
+        internal static bool TrySetGameIdOverride(Guid gameId, int newId, string gameName, Action persistSettingsForUi, ILogger logger)
+        {
+            if (newId <= 0)
+            {
+                return false;
+            }
+
+            var customDataStore = PlayniteAchievementsPlugin.Instance?.GameCustomDataStore;
+            if (customDataStore != null)
+            {
+                customDataStore.Update(gameId, customData =>
+                {
+                    customData.RetroAchievementsGameIdOverride = newId;
+                });
+            }
+            else
+            {
+                var settings = ProviderRegistry.Settings<RetroAchievementsSettings>();
+                settings.RaGameIdOverrides[gameId] = newId;
+                ProviderRegistry.Write(settings);
+            }
+
+            persistSettingsForUi?.Invoke();
+
+            logger?.Info($"Set RA game ID override for '{gameName}' to {newId}");
+            return true;
+        }
+
+        internal static bool TryClearGameIdOverride(Guid gameId, string gameName, Action persistSettingsForUi, ILogger logger)
+        {
+            var customDataStore = PlayniteAchievementsPlugin.Instance?.GameCustomDataStore;
+            if (customDataStore != null)
+            {
+                if (!customDataStore.TryLoad(gameId, out var customData) ||
+                    !customData.RetroAchievementsGameIdOverride.HasValue)
+                {
+                    return false;
+                }
+
+                customDataStore.Update(gameId, data =>
+                {
+                    data.RetroAchievementsGameIdOverride = null;
+                });
+            }
+            else
+            {
+                var settings = ProviderRegistry.Settings<RetroAchievementsSettings>();
+                if (!settings.RaGameIdOverrides.Remove(gameId))
+                {
+                    return false;
+                }
+
+                ProviderRegistry.Write(settings);
+            }
+
+            persistSettingsForUi?.Invoke();
+            logger?.Info($"Cleared RA game ID override for '{gameName}'");
+            return true;
+        }
+
+        internal static bool UseScaledPoints(GameAchievementData gameData)
+        {
+            return string.Equals(gameData?.ProviderKey, "RetroAchievements", StringComparison.OrdinalIgnoreCase) &&
+                   string.Equals(ProviderRegistry.Settings<RetroAchievementsSettings>().RaPointsMode, "scaled", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <inheritdoc />
+        public IProviderSettings GetSettings() => _providerSettings;
+
+        /// <inheritdoc />
+        public void ApplySettings(IProviderSettings settings)
+        {
+            if (settings is RetroAchievementsSettings raSettings)
+            {
+                _providerSettings.CopyFrom(raSettings);
+            }
+        }
+
+        /// <inheritdoc />
+        public ProviderSettingsViewBase CreateSettingsView() => new RetroAchievementsSettingsView(_pluginUserDataPath);
+    }
+}
+
+
+
+
+
+

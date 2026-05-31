@@ -1,0 +1,174 @@
+<UserControl x:Class="PlayniteAchievements.Views.Controls.AchievementCompactItemControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:converters="clr-namespace:PlayniteAchievements.Views.Converters"
+             xmlns:helpers="clr-namespace:PlayniteAchievements.Views.Helpers"
+             xmlns:vm="clr-namespace:PlayniteAchievements.ViewModels"
+             mc:Ignorable="d"
+             d:DesignHeight="48" d:DesignWidth="48"
+             d:DataContext="{d:DesignInstance vm:AchievementDisplayItem}"
+             UseLayoutRounding="True"
+             SnapsToDevicePixels="True">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/PlayniteAchievements;component/Resources/AchievementTemplates.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+            <converters:BooleanConverter x:Key="BooleanToVisibilityConverter" Mode="ToVisibility"/>
+            <converters:BooleanConverter x:Key="InvertedBooleanConverter" Mode="Inverted"/>
+            <converters:PercentToCompactRarityGlowConverter x:Key="PercentToRarityGlow"/>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <Grid x:Name="RootGrid"
+          Width="{Binding IconSize, RelativeSource={RelativeSource AncestorType=UserControl}}"
+          Height="{Binding IconSize, RelativeSource={RelativeSource AncestorType=UserControl}}"
+          ClipToBounds="False"
+          UseLayoutRounding="True"
+          SnapsToDevicePixels="True">
+        <Grid.ToolTip>
+            <ToolTip x:Name="ItemToolTip"
+                     MaxWidth="300"
+                     Closed="ItemToolTip_OnClosed">
+                <ToolTip.Content>
+                    <StackPanel>
+                        <!-- Title with hidden indicator -->
+                        <TextBlock FontWeight="SemiBold"
+                                   TextWrapping="Wrap">
+                            <Run Text="{Binding DisplayNameResolved, Mode=OneWay}"/>
+                            <Run Text="{Binding HiddenTitleSuffix, Mode=OneWay}"
+                                 FontStyle="Italic"
+                                 FontSize="{DynamicResource FontSizeSmall}"
+                                 Foreground="{DynamicResource TextBrushDarker}"/>
+                        </TextBlock>
+
+                        <!-- Description -->
+                        <TextBlock Text="{Binding DescriptionResolved, Mode=OneWay}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,4,0,0"
+                                   Opacity="0.8"/>
+
+                        <!-- Game name (if available) -->
+                        <TextBlock Text="{Binding GameName, Mode=OneWay}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,4,0,0"
+                                   FontSize="{DynamicResource FontSizeSmall}"
+                                   Opacity="0.6"/>
+
+                        <!-- Unlock date -->
+                        <TextBlock Text="{Binding UnlockTimeText, Mode=OneWay}"
+                                   Margin="0,4,0,0"
+                                   FontSize="{DynamicResource FontSizeSmall}"
+                                   Opacity="0.6"
+                                   Visibility="{Binding Unlocked, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+
+                        <!-- Rarity info (only when percentage data is available) -->
+                        <StackPanel Orientation="Horizontal" Margin="0,4,0,0"
+                                    Visibility="{Binding HasRarityPercent, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <TextBlock Text="{Binding RarityDetailText, Mode=OneWay}"
+                                       FontSize="{DynamicResource FontSizeSmall}"
+                                       Opacity="0.7"/>
+                        </StackPanel>
+
+                        <!-- Progress info (for partial progress achievements) -->
+                        <StackPanel Orientation="Horizontal" Margin="0,4,0,0"
+                                    Visibility="{Binding HasProgress, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <TextBlock Text="{Binding ProgressText, Mode=OneWay}"
+                                       FontSize="{DynamicResource FontSizeSmall}"
+                                       Opacity="0.7"/>
+                            <TextBlock Text=" ("
+                                       FontSize="{DynamicResource FontSizeSmall}"
+                                       Opacity="0.5"/>
+                            <TextBlock Text="{Binding ProgressPercent, Mode=OneWay, StringFormat={}{0:F0}%}"
+                                       FontSize="{DynamicResource FontSizeSmall}"
+                                       Opacity="0.7"/>
+                            <TextBlock Text=")"
+                                       FontSize="{DynamicResource FontSizeSmall}"
+                                       Opacity="0.5"/>
+                        </StackPanel>
+
+                        <!-- Click to reveal hint for hidden achievements -->
+                        <TextBlock Text="{DynamicResource LOCPlayAch_Achievements_ClickToReveal}"
+                                   Margin="0,4,0,0"
+                                   FontSize="{DynamicResource FontSizeSmall}"
+                                   FontStyle="Italic"
+                                   Opacity="0.5"
+                                   Visibility="{Binding CanReveal, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                    </StackPanel>
+                </ToolTip.Content>
+            </ToolTip>
+        </Grid.ToolTip>
+
+        <!-- Achievement icon with glow effect - keep glow on a backing layer so the front icon stays sharp -->
+        <Grid Width="{Binding IconSize, RelativeSource={RelativeSource AncestorType=UserControl}}"
+              Height="{Binding IconSize, RelativeSource={RelativeSource AncestorType=UserControl}}"
+              ClipToBounds="False"
+              UseLayoutRounding="True"
+              SnapsToDevicePixels="True">
+            <Image Stretch="Uniform"
+                   RenderOptions.BitmapScalingMode="HighQuality"
+                   SnapsToDevicePixels="True"
+                   Width="{Binding IconSize, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                   Height="{Binding IconSize, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                   IsHitTestVisible="False"
+                   helpers:AsyncImage.Uri="{Binding DisplayIcon, Mode=OneWay}"
+                   helpers:AsyncImage.DecodePixel="256">
+                <Image.Style>
+                    <Style TargetType="Image">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Setter Property="Effect" Value="{x:Null}"/>
+                        <Style.Triggers>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding Unlocked}" Value="True"/>
+                                    <Condition Binding="{Binding ShowRarityGlow}" Value="True"/>
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Visibility" Value="Visible"/>
+                                <Setter Property="Effect" Value="{Binding Rarity, Converter={StaticResource PercentToRarityGlow}}"/>
+                            </MultiDataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Image.Style>
+            </Image>
+            <Image Stretch="Uniform"
+                   RenderOptions.BitmapScalingMode="HighQuality"
+                   SnapsToDevicePixels="True"
+                   Width="{Binding IconSize, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                   Height="{Binding IconSize, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                   helpers:AsyncImage.Uri="{Binding DisplayIcon, Mode=OneWay}"
+                   helpers:AsyncImage.DecodePixel="256"/>
+        </Grid>
+
+        <!-- Rarity bar overlay at bottom - shows global unlock percentage -->
+        <Grid VerticalAlignment="Bottom">
+            <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding HasRarityPercent}" Value="True"/>
+                                    <Condition Binding="{Binding ShowRarityBar}" Value="True"/>
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </MultiDataTrigger>
+                        </Style.Triggers>
+                </Style>
+            </Grid.Style>
+            <ProgressBar Height="10"
+                         Maximum="100"
+                         Value="{Binding RarityPercentValue, Mode=OneWay}"
+                         Background="#80000000"
+                         Foreground="{DynamicResource HighlightGlyphBrush}"
+                         BorderThickness="0"/>
+            <TextBlock Text="{Binding RarityPercentValue, Mode=OneWay, StringFormat={}{0:F0}%}"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"
+                       FontSize="8"
+                       FontWeight="SemiBold"
+                       Foreground="White"/>
+        </Grid>
+    </Grid>
+</UserControl>

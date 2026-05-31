@@ -1,0 +1,324 @@
+AddonId: PlayniteAchievements
+Packages:
+
+  - Version: 2.1.3
+    RequiredApiVersion: 6.14.0
+    ReleaseDate: 2026-04-24
+    PackageUrl: https://github.com/justin-delano/PlayniteAchievements/releases/download/v2.1.3/PlayniteAchievements_2_1_3.pext
+    Changelog:
+    - "Steam authentication fixes"
+    - "Sidebar Games Overview sort options added"
+    - "RetroAchievements subset fix for when multiple games share a subset"
+
+  - Version: 2.1.2
+    RequiredApiVersion: 6.14.0
+    ReleaseDate: 2026-04-14
+    PackageUrl: https://github.com/justin-delano/PlayniteAchievements/releases/download/v2.1.2/PlayniteAchievements_2_1_2.pext
+    Changelog:
+    - "Exophase - Added Apple support."
+    - "Steam - removed need for Web API key."
+    - "ShadPS4 - Improved path handling again"
+    - "PSN - Removed extraneous authentication checks."
+    - "Display - Added new default grid sorting options to Sidebar/Single Game/Theme grids."
+    - "Settings - Hidden games can now be automatically excluded from tracking and refreshes. This reeplaces existing logic tied to Tags."
+    - "Game Options - Added new Ignored category type, which hides achievements from all displays and tracking."
+    - "Fullscreen themes can now implement customized achievement orders."
+    - "Refreshes in fullscreen mode now consistently use Playnite progress bar instead of custom progress bars."
+    - "Another legacy manual import bug fix."
+    - "Additional bug fixes and optimizations throughout."
+
+  - Version: 2.1.1
+    RequiredApiVersion: 6.14.0
+    ReleaseDate: 2026-04-14
+    PackageUrl: https://github.com/justin-delano/PlayniteAchievements/releases/download/v2.1.1/PlayniteAchievements_2_1_1.pext
+    Changelog:
+    - "RetroAchievements - Restored option to automatically assign capstones (default: Disabled). A refresh will be required to update these capstones."
+    - "Fix - Capstone completion will now show correctly show in the Sidebar"
+    - "Fix - Made sorting of theme elements (compact lists, datagrids) more consistent."
+    - "Fix - Legacy manual tracking import bug fixes."
+    - "Fix - Adjusted dependencies to better match Playnite's."
+
+  - Version: 2.1.0
+    RequiredApiVersion: 6.14.0
+    ReleaseDate: 2026-04-14
+    PackageUrl: https://github.com/justin-delano/PlayniteAchievements/releases/download/v2.1.0/PlayniteAchievements_2_1_0.pext
+    Changelog:
+    - "Game Options - New Custom Icon support via Game Options, supporting web links, local files, and even GIFs!"
+    - "Game Options - Export/import per-game custom data as .PA files or .PA.ZIP to share your configurations with others."
+    - "Display - Added basic default Fullscreen theme support."
+    - "Display - Added options to disable individual theme elements."
+    - "Display - Added compact list sorting controls (Unlock Time, Rarity)."
+    - "Display - Added option to show platform/playtime/region metadata in sidebar and single-game views."
+    - "Display - Added Show Completion Border option for completed games."
+    - "Display - Added more icon options (download full resolution/compressed, download separate locked icons or greyscale the unlocked icons)"
+    - "Game Options - Added override to download locked icons for specified game"
+    - "Manual Tracking - Exophase manual links no longer require authentication (localized achievements still require Authentication)."
+    - "RetroAchievements - Added experimental EmuLibrary game ID decoding support (including Yuzu mappings)."
+    - "RetroAchievements - Removed automatic capstone assignment."
+    - "RetroAchievements - Added option to disable fuzzy name matching."
+    - "Exophase - Added Google Play and Ubisoft/Uplay support."
+    - "Tagging - Added Customized and Not Customized tag options, which reflect Game Options customization."
+    - "Game Options - Added per-game overrides for Exophase Game ID, Xenia TitleID, and ShadPS4 Match ID."
+    - "Fixed manual tracking AM/PM and 24-hour time parsing."
+    - "Fixed ShadPS4 trophy path detection for newer folder layouts and emulator paths."
+    - "Localization - Massive optimization, and hundreds of strings were removed and consolidated. Hopefully this makes things easier on Crowdin."
+
+  - Version: 2.0.2
+    RequiredApiVersion: 6.14.0
+    ReleaseDate: 2026-03-31
+    PackageUrl: https://github.com/justin-delano/PlayniteAchievements/releases/download/v2.0.2/PlayniteAchievements_2_0_2.pext
+    Changelog:
+    - "Fixed some theme bindings"
+    - "Fixed rarity strings in compact achievement lists"
+    - "Fixed another rare crash"
+
+  - Version: 2.0.1
+    RequiredApiVersion: 6.14.0
+    ReleaseDate: 2026-03-31
+    PackageUrl: https://github.com/justin-delano/PlayniteAchievements/releases/download/v2.0.1/PlayniteAchievements_2_0_1.pext
+    Changelog:
+    - "Fixed issues with saving settings"
+    - "Fixed rare crash"
+
+
+  - Version: 2.0.0
+    RequiredApiVersion: 6.14.0
+    ReleaseDate: 2026-03-30
+    PackageUrl: https://github.com/justin-delano/PlayniteAchievements/releases/download/v2.0.0/PlayniteAchievements_2_0_0.pext
+    Changelog:
+        - "New Platforms: Xenia and Exophase. Thanks @matthew-pye for the work to add Xenia support!"
+        - "Exophase is now supported as a fully fledged provider, if you wish to use it to automatically fetch achievements for some services. For example, Exophase can be set to track your Xbox achievements, so you wouldn't need to log into Xbox within Playnite."
+        - "Full exophase support now also includes EA and Battle.net achievement tracking, which may also be added to the plugin in the future as standalone providers."
+        - "Theme Integration: New modern theme controls for better integration with existing themes and easier use in new themes. The theme migration tool has been updated to support this Full migration mode, as well as a Custom migration mode, if your theme needs more granular updates."
+        - "Github now has a full Wiki with documentation for using the plugin, troubleshooting, and developing themes. Check it out here: https://github.com/justin-delano/PlayniteAchievements/wiki"
+        - "Community localization is now set up via Crowdin, and the plugin is available for translation into more languages! If you'd like to contribute a translation, head over to the Crowdin page here: https://crowdin.com/project/playniteachievements"
+        - "Display settings tab now shows previews for each of the new theme controls, and adds additional new settings for pie chart display and other sidebar options."
+        - "Playnite Tagging support added. From the General settings tab, you can now automatically tag games with achievement data. Completing a game's achievements will now also add the builtin Completion Status."
+        - "RetroAchievements subset support option added, allowing automatic categorization of achievements."
+        - "Massive code refactor and optimization under the hood, improving performance and stability across the board, and setting the stage for future features and platforms."
+        - "Many small bug fixes, including some for Manual Achievement localization, and bulk game exclusions."
+        - "Thank you all for the support, this work would not be possible without feedback and testing from users on Github and Discord! This is a huge update, and I will try to resolve any issues as soon as possible."
+
+
+  - Version: 1.6.2
+    RequiredApiVersion: 6.14.0
+    ReleaseDate: 2026-03-11
+    PackageUrl: https://github.com/justin-delano/PlayniteAchievements/releases/download/v1.6.2/PlayniteAchievements_1_6_2.pext
+    Changelog:
+        - "Fixed issues with new cache creation."
+        - "Fixed issues with Pie Charts and Sidebar Display settings."
+        - "Added option to hide top menu button."
+
+  - Version: 1.6.1
+    RequiredApiVersion: 6.14.0
+    ReleaseDate: 2026-03-10
+    PackageUrl: https://github.com/justin-delano/PlayniteAchievements/releases/download/v1.6.1/PlayniteAchievements_1_6_1.pext
+    Changelog:
+        - "Manual achievement tracking now supports Exophase linking (with experimental SuccessStory legacy import)"
+        - "New Collectable, Missable, Difficulty, and Stackable category types"
+        - "Sidebar popout window accessible from top panel"
+        - "Sidebar ShowGamesWithNoUnlocks and ShowUnplayedGames options now moved to Display settings"
+        - "ShowGamesWithNoUnlocks and ShowUnplayedGames settings now apply to aggregate pie charts"
+        - "Rare startup crashes should be fixed."
+        - "Daylight Savings Time bugs fixed for Steam achievements, refreshes will fix any incorrect unlock times"
+        - "Additional Fullscreen theme integration implemented for upcoming AnikiReMake update"
+  
+  - Version: 1.6.0
+    RequiredApiVersion: 6.14.0
+    ReleaseDate: 2026-03-01
+    PackageUrl: https://github.com/justin-delano/PlayniteAchievements/releases/download/v1.6.0/PlayniteAchievements_1_6_0.pext
+    Changelog:
+       - "Game Options Window - New comprehensive options menu for each game"
+       - "Manual Achievement Tracking - Track achievements manually by linking to Steam data and entering your progress"
+       - "SuccessStory Import - Import manual tracking data from SuccessStory via Settings > Manual (do this first if you have existing data!)"
+       - "Achievement Categories - Organize achievements into custom categories"
+       - "Achievement Sort Order - Customize display order per game"
+       - "Multi-Select Filters - Filter sidebar by multiple providers, completion status, game type, and category"
+       - "Contextual Pie Charts - Trophy pie chart for PSN games, pie charts have more interactability, and rarity/trophy charts now reflect the selected game."
+       - "New Platform, Type, and Category columns"
+       - "Summary Exclusions - Exclude games from sidebar summaries"
+       - "Exclude Hidden Games - New option to automatically remove achievement data and exclude games from refreshes when hiding them in Playnite"
+       - "PSN Provider Fixes - Improved authentication and DLC trophy tracking"
+       - "Various other UI improvements, bug fixes, and optimizations throughout"
+
+  - Version: 1.5.1
+    RequiredApiVersion: 6.14.0
+    ReleaseDate: 2026-03-01
+    PackageUrl: https://github.com/justin-delano/PlayniteAchievements/releases/download/v1.5.1/PlayniteAchievements_1_5_1.pext
+    Changelog:
+      - ShadPS4 settings now accept user/game_data folder path instead of executable path
+      - Fixed rare cases of data loss
+      - Fixed locked icons in desktop theme integration
+      - Fixed startup crashes
+      - Experimental - Added option in Xbox settings to download lower resolution images. May help in cases where Xbox icon downloads are very slow.
+      - Experimental - RPCS3 suppport for unlaunched games
+      - SuccessStory theme integration improvements - Hidden achievements now hide and can be clicked to reveal 
+
+  - Version: 1.5.0
+    RequiredApiVersion: 6.14.0
+    ReleaseDate: 2026-02-26
+    PackageUrl: https://github.com/justin-delano/PlayniteAchievements/releases/download/v1.5.0/PlayniteAchievements_1_5_0.pext
+    Changelog:
+      - "New Platforms: Xbox Live, RPCS3 (PS3 emulator), and ShadPS4 (PS4 emulator). Please raise any issues on Github if you encounter any problems with these!"
+      - "PlayStation Trophy System added in addition to rarity & points"
+      - "Enhanced Pie Charts: New hover tooltips and icon placement"
+      - "Custom Refresh Dialog - New unified refresh UI allowing for full customization of which games and platforms are refreshed"
+      - "Started to implement Display settings via a new tab in settings, with options to hide some Sidebar charts."
+      - "Performance - Parallel platform refresh option (enabled by default) and various optimizations throughout"
+      - "Theme Migration - Auto-migrate upgraded themes that had been migrated, and notifications on startup"
+      - "New Logging - Dedicated plugin data folder & log file accessible from settings"
+      - "Steam, GOG, and Epic auth fixes"
+      - "Grids now sort by Playnite SortingName instead of display name"
+      - "Background refreshes are re-enabled, after fixing some issues"
+      - "Removed rarity imputation for games without rarity data, data refreshes will remove this stale data."
+      - "Various other UI improvements, bug fixes, and optimizations throughout"
+      - "Next up: New, modern theme integration (and updated migration), a few more platforms to add, and other UI elements and settings."
+
+  - Version: 1.4.2
+    RequiredApiVersion: 6.14.0
+    ReleaseDate: 2026-02-22
+    PackageUrl: https://github.com/justin-delano/PlayniteAchievements/releases/download/v1.4.2/PlayniteAchievements_1_4_2.pext
+    Changelog:
+      - PSN Authentication - Clarified instructions and authentication flow
+      - Exclude Games - Right-click to exclude games from achievement tracking (and clear data)
+      - Better handling of games without achievements
+      - Manual Capstones - Choose your own capstone achievement for any game, with searchable selection UI. Similar to Playstation platinum trophies, these mark game completion. Automatically set for PSN and RetroAchievements games, with support for manual overrides for all providers.
+      - RetroAchievements Game ID Override - Manually set RetroAchievements game IDs when auto-detection fails
+      - Experimental RVZ Support - GameCube/Wii RVZ compressed ROM format now supported for RetroAchievements
+      - Improved RetroAchievements Matching - Fuzzy title matching when exact game ID lookup fails
+      - RetroAchievements now supports Points as well as TrueRatio data.
+
+  - Version: 1.4.1
+    RequiredApiVersion: 6.14.0
+    ReleaseDate: 2026-02-19
+    PackageUrl: https://github.com/justin-delano/PlayniteAchievements/releases/download/v1.4.1/PlayniteAchievements_1_4_1.pext
+    Changelog:
+      - Critical Hotfix - Desktop themes show achievement data again
+      - PSN platinums now classify a game as perfect/completed
+
+  - Version: 1.4.0
+    RequiredApiVersion: 6.14.0
+    ReleaseDate: 2026-02-19
+    PackageUrl: https://github.com/justin-delano/PlayniteAchievements/releases/download/v1.4.0/PlayniteAchievements_1_4_0.pext
+    Changelog:
+      - PlayStation Network (PSN) support! Track trophies from your PlayStation library with full authentication flow in settings.
+      - New data grid options - resize and hide columns to customize your view, plus a new score column for gamerscore/rarity display.
+      - Right-click context menus - new polish in the sidebar view, allowing you to edit visible columns, open or scan games, via right clicking.
+      - Steam datetime parsing improvements - better handling of unlock times with automatic retry on Steam redirects and expanded language support.
+      - Improved parsing of legacy Steam achievement pages for users with older games
+      - Epic Games localization fixed - API clients now properly handle localization across all supported providers.
+      - Theme integration improvements - provider-aware completion tracking and sorted game lists for better theme compatibility.
+      - RetroAchievements duplicate game ID fix - resolved issue where games could not use the same achievement list
+
+  - Version: 1.3.0
+    RequiredApiVersion: 6.14.0
+    ReleaseDate: 2026-02-17
+    PackageUrl: https://github.com/justin-delano/PlayniteAchievements/releases/download/v1.3.0/PlayniteAchievements_1_3_0.pext
+    Changelog:
+      - Epic Games support! XP is being tracked, but UI is not quite prepared for displaying it yet.
+      - Critical Fix - database syncing fix, where scans could show achievements for single games, but not appear in the sidebar overview, or disappear completely.
+      - The database has changed again, and data should automatically migrate. If you encounter any issues, please report them, and try clearing your cache from settings and rescanning for achievements. 
+      - Steam - progress bar fallback should actually work now.
+      - More language fixes and global language setting. Please report any other datetime parsing issues you encounter.
+      - Per-provider disable options for scanning.
+      - Option to export data to CSV in settings.
+      - Next up is PSN+Xbox support and more UI polish with XP/gamerscore data.
+
+  - Version: 1.2.0
+    RequiredApiVersion: 6.14.0
+    ReleaseDate: 2026-02-16
+    PackageUrl: https://github.com/justin-delano/PlayniteAchievements/releases/download/v1.2.0/PlayniteAchievements_1_2_0.pext
+    Changelog:
+      - GOG support! - track achievements from your GOG library!
+      - Steam - improved unlock detection using progress bar as fallback
+      - Fullscreen mode - fixed game selection issues when opening achievement windows
+      - Localization updates for all supported steam languages (localization for other providers coming soon)
+      - Fixed grid view achievement counts - each game now shows its own achievement progress instead of the selected game's count
+      - Various UI improvements and bug fixes throughout
+      - Next up is Epic Games Store support, gamerscore tracking, streamlined authentication flows, more legacy SuccessStory support, and more
+
+  - Version: 1.1.0
+    RequiredApiVersion: 6.14.0
+    ReleaseDate: 2026-02-15
+    PackageUrl: https://github.com/justin-delano/PlayniteAchievements/releases/download/v1.1.0/PlayniteAchievements_1_1_0.pext
+    Changelog:
+      - New SQLite database backend - achievement data is now stored in a local database for faster loading and better performance
+      - Steam - fixed rate limiting errors when scanning large libraries
+      - Steam - fixed issue where all achievements could appear hidden incorrectly
+      - Steam - fixed unlock time parsing for Vietnamese language users
+      - Cache now automatically removes entries for games no longer in your library
+      - Progress bar now hides after 3 seconds instead of staying visible
+      - Clarified settings and filters by using positive language, e.g. "Show Locked Achievements" instead of "Hide Locked Achievements".
+      - Various UI improvements and bug fixes throughout
+
+  - Version: 1.0.5
+    RequiredApiVersion: 6.14.0
+    ReleaseDate: 2026-02-14
+    PackageUrl: https://github.com/justin-delano/PlayniteAchievements/releases/download/v1.0.5/PlayniteAchievements_1_0_5.pext
+    Changelog:
+      - Happy Valentine's Day!
+      - Achievement lists - added unlocked/locked/hidden visibility filters and a new status column with lock/check icons
+      - Sorting UX - improved default sort indicators and reset behavior when selecting or clearing games
+      - Sidebar/single-game UI - moved search above stats and refined spacing, margins, and control styling
+      - Steam and RetroAchievements - improved icon fallback, emulator path expansion, and console/path resolution
+      - Performance and stability - improved async threading and added Steam session warmup for smoother scans
+      - GOG support coming soon!
+
+  - Version: 1.0.4
+    RequiredApiVersion: 6.14.0
+    ReleaseDate: 2026-02-12
+    PackageUrl: https://github.com/justin-delano/PlayniteAchievements/releases/download/v1.0.4/PlayniteAchievements_1_0_4.pext
+    Changelog:
+      - Scanning - fixed final progress reporting and consolidated code for better maintenance
+      - Theme integration - fixed SuccessStory control heights and added granular hidden achievement controls
+      - RetroAchievements - fixed Genesis platform-to-console matching
+      - UI and performance tweaks throughout
+
+  - Version: 1.0.3
+    RequiredApiVersion: 6.14.0
+    ReleaseDate: 2026-02-11
+    PackageUrl: https://github.com/justin-delano/PlayniteAchievements/releases/download/v1.0.3/PlayniteAchievements_1_0_3.pext
+    Changelog:
+      - RetroAchievements improvements - hardened CSO parsing and base-set fallback matching
+      - Icon caching fixes - resolved file access conflicts with proper concurrency controls
+      - Performance optimizations - stabilized scan refresh cadence and cache operations
+      - Search feature - added achievement search bar to single-game details view
+      - UI refinements - fixed game title click area and added height constraints across controls
+      - Steam enhancements - improved unlock time parsing reliability with test coverage
+
+  - Version: 1.0.2
+    RequiredApiVersion: 6.14.0
+    ReleaseDate: 2026-02-10
+    PackageUrl: https://github.com/justin-delano/PlayniteAchievements/releases/download/v1.0.2/PlayniteAchievements_1_0_2.pext
+    Changelog:
+      - New "Missing" scan mode - quickly scan games that don't have achievement data yet
+      - Improved scan feedback - clear error messages when no provider is configured
+      - Performance improvements to reduce UI lag during large scans
+
+  - Version: 1.0.1
+    RequiredApiVersion: 6.14.0
+    ReleaseDate: 2026-02-10
+    PackageUrl: https://github.com/justin-delano/PlayniteAchievements/releases/download/v1.0.1/PlayniteAchievements_1_0_1.pext
+    Changelog:
+      - Fullscreen theme - fixed Aniki theme compatibility and added native progress bar for single game refresh
+      - Fullscreen theme - added sorted achievement list properties for better theme integration
+      - Settings - reorganized into Desktop, Fullscreen, and Legacy sections for clarity
+      - Settings - added proper property change notifications for computed theme properties
+      - Steam provider - consolidated session management and initialization
+      - Scanning - unified all scan methods and added quick, favorites, full, and installed refresh commands
+      - Bug Fix - Steam provider will now properly find achievements that share icons
+
+  - Version: 1.0.0
+    RequiredApiVersion: 6.14.0
+    ReleaseDate: 2026-02-09
+    PackageUrl: https://github.com/justin-delano/PlayniteAchievements/releases/download/v1.0.0/PlayniteAchievements_1_0_0.pext
+    Changelog:
+      - First public release
+      - Multi-platform support for Steam and RetroAchievements
+      - Beautiful achievement progression timelines and rarity breakdowns
+      - Theme migration and reversion functions, to quickly update existing themes. 
+      - SuccessStory legacy compatibility and modern native theme controls
+      - Intelligent caching with background updates
+      - Flexible scanning options including Quick Scan, Full Scan, favorites, single game, and auto-scan
+      - Graceful error handling throughout
+      - Localization support for multiple languages

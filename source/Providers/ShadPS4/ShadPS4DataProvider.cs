@@ -1,0 +1,638 @@
+using PlayniteAchievements.Models;
+using PlayniteAchievements.Models.Achievements;
+using PlayniteAchievements.Providers;
+using PlayniteAchievements.Providers.Settings;
+using Playnite.SDK;
+using Playnite.SDK.Models;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using PlayniteAchievements.Common;
+using PlayniteAchievements.Services;
+using System.Text;
+
+namespace PlayniteAchievements.Providers.ShadPS4
+{
+    internal sealed class ShadPS4DataProvider : IDataProvider
+    {
+        private readonly ShadPS4Scanner _scanner;
+        private readonly PlayniteAchievementsSettings _settings;
+        private readonly ILogger _logger;
+        private readonly IPlayniteAPI _playniteApi;
+        private readonly string _pluginUserDataPath;
+        private ShadPS4Settings _providerSettings;
+
+        private Dictionary<string, string> _titleCache;
+        private readonly object _cacheLock = new object();
+
+        private Dictionary<string, string> _npCommIdCache;
+        private readonly object _npCommIdCacheLock = new object();
+
+        public ShadPS4DataProvider(ILogger logger, PlayniteAchievementsSettings settings, IPlayniteAPI playniteApi)
+            : this(logger, settings, playniteApi, string.Empty)
+        {
+        }
+
+        public ShadPS4DataProvider(ILogger logger, PlayniteAchievementsSettings settings, IPlayniteAPI playniteApi, string pluginUserDataPath)
+        {
+            if (logger == null) throw new ArgumentNullException(nameof(logger));
+            if (settings == null) throw new ArgumentNullException(nameof(settings));
+            _settings = settings;
+            _logger = logger;
+            _playniteApi = playniteApi;
+            _pluginUserDataPath = pluginUserDataPath ?? string.Empty;
+
+            _providerSettings = ProviderRegistry.Settings<ShadPS4Settings>();
+            _scanner = new ShadPS4Scanner(_logger, _settings, _providerSettings, this, _playniteApi, _pluginUserDataPath);
+        }
+
+        public string ProviderName
+        {
+            get
+            {
+                var value = ResourceProvider.GetString("LOCPlayAch_Provider_ShadPS4");
+                return string.IsNullOrWhiteSpace(value) ? "ShadPS4" : value;
+            }
+        }
+
+        public string ProviderKey => "ShadPS4";
+
+        public string ProviderIconKey => "ProviderIconShadPS4";
+
+        public string ProviderColorHex => "#752bfd";
+
+        public ISessionManager AuthSession => null;
+
+        public bool IsAuthenticated
+        {
+            get
+            {
+                var gameDataPath = GetGameDataPath();
+                if (!string.IsNullOrWhiteSpace(gameDataPath) && Directory.Exists(gameDataPath))
+                {
+                    return true;
+                }
+
+                var appDataPath = GetAppDataPath();
+                if (!string.IsNullOrWhiteSpace(appDataPath))
+                {
+                    var trophyUserPath = GetTrophyUserPath(appDataPath);
+                    if (!string.IsNullOrWhiteSpace(trophyUserPath) && Directory.Exists(trophyUserPath))
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Gets the game data path using priority order:
+        /// 1. User settings (single root path, auto-resolved to legacy game_data)
+        /// 2. Game's emulator config (auto-resolved)
+        /// 3. First ShadPS4 emulator in database (auto-resolved, with compatibility fallback)
+        /// </summary>
+        public string GetGameDataPath(Game game = null)
+        {
+            // Priority 1: From provider settings
+            var settingsGameDataPath = ShadPS4PathResolver.ResolveConfiguredLegacyGameDataPath(_providerSettings?.GameDataPath);
+            if (!string.IsNullOrWhiteSpace(settingsGameDataPath))
+            {
+                return settingsGameDataPath;
+            }
+
+            // Priority 2: From game's emulator config
+            var emulatorRoot = GetEmulatorRootFromGame(game);
+            var gameScopedLegacyPath = ResolveLegacyPathFromEmulatorRoot(emulatorRoot, allowNonExistingFallbackPath: false);
+            if (!string.IsNullOrWhiteSpace(gameScopedLegacyPath))
+            {
+                return gameScopedLegacyPath;
+            }
+
+            // Priority 3: From first ShadPS4 emulator in database
+            emulatorRoot = FindAnyShadps4EmulatorRoot();
+            var globalLegacyPath = ResolveLegacyPathFromEmulatorRoot(emulatorRoot, allowNonExistingFallbackPath: true);
+            if (!string.IsNullOrWhiteSpace(globalLegacyPath))
+            {
+                return globalLegacyPath;
+            }
+
+            return null;
+        }
+
+        private static string ResolveLegacyPathFromEmulatorRoot(string emulatorRoot, bool allowNonExistingFallbackPath)
+        {
+            if (string.IsNullOrWhiteSpace(emulatorRoot))
+            {
+                return null;
+            }
+
+            return ShadPS4PathResolver.ResolveConfiguredLegacyGameDataPath(emulatorRoot) ??
+                   (allowNonExistingFallbackPath
+                       ? Path.Combine(emulatorRoot, "user", "game_data")
+                       : null);
+        }
+
+        /// <summary>
+        /// Gets the ShadPS4 emulator root from the game's emulator action.
+        /// </summary>
+        private string GetEmulatorRootFromGame(Game game)
+        {
+            if (game?.GameActions == null) return null;
+
+            foreach (var action in game.GameActions)
+            {
+                if (action?.Type == GameActionType.Emulator && action.EmulatorId != Guid.Empty)
+                {
+                    var emulator = _playniteApi?.Database?.Emulators?.Get(action.EmulatorId);
+                    if (emulator != null && !string.IsNullOrWhiteSpace(emulator.InstallDir))
+                    {
+                        // Check if this looks like ShadPS4
+                        if (IsShadps4Emulator(emulator))
+                        {
+                            return emulator.InstallDir;
+                        }
+                    }
+                }
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Checks if an emulator is ShadPS4 by built-in ID, name, or install directory.
+        /// </summary>
+        private bool IsShadps4Emulator(Emulator emulator)
+        {
+            var builtInId = emulator.BuiltInConfigId ?? string.Empty;
+            var name = emulator.Name ?? string.Empty;
+            var installDir = emulator.InstallDir ?? string.Empty;
+            return builtInId.IndexOf("shadps4", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   name.IndexOf("shadps4", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   installDir.IndexOf("shadps4", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        /// <summary>
+        /// Finds any ShadPS4 emulator in the Playnite database.
+        /// </summary>
+        private string FindAnyShadps4EmulatorRoot()
+        {
+            var emulators = _playniteApi?.Database?.Emulators;
+            if (emulators == null) return null;
+
+            foreach (var emulator in emulators)
+            {
+                if (IsShadps4Emulator(emulator) && !string.IsNullOrWhiteSpace(emulator.InstallDir))
+                {
+                    return emulator.InstallDir;
+                }
+            }
+            return null;
+        }
+
+        // PS4 title ID patterns: CUSA (US), BCAS (Asia), PCAS (Asia digital), CUSA (Europe), etc.
+        private static readonly System.Text.RegularExpressions.Regex TitleIdPattern =
+            new System.Text.RegularExpressions.Regex(@"\b([A-Z]{4}\d{5})\b",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+        public bool IsCapable(Game game)
+        {
+            if (game == null) return false;
+
+            if (TryGetMatchIdOverride(game.Id, out _))
+            {
+                return true;
+            }
+
+            // If game is configured to use ShadPS4 emulator, it's capable
+            if (UsesShadPS4Emulator(game))
+            {
+                return true;
+            }
+
+            // Otherwise, check if we can find trophy data by title ID or npcommid
+            var titleId = ExtractTitleIdFromGame(game);
+            if (!string.IsNullOrWhiteSpace(titleId))
+            {
+                var cache = GetOrBuildTitleCache();
+                if (cache != null && cache.ContainsKey(titleId))
+                {
+                    return true;
+                }
+            }
+
+            var npcommid = ResolveNpCommIdForGame(game);
+            if (!string.IsNullOrWhiteSpace(npcommid))
+            {
+                var npCommIdCache = GetOrBuildNpCommIdCache();
+                if (npCommIdCache != null && npCommIdCache.ContainsKey(npcommid))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        internal static bool TryGetMatchIdOverride(Guid gameId, out string matchIdOverride)
+        {
+            return GameCustomDataLookup.TryGetShadPS4MatchIdOverride(gameId, out matchIdOverride);
+        }
+
+        internal static bool TrySetMatchIdOverride(Guid gameId, string matchId, string gameName, Action persistSettingsForUi, ILogger logger)
+        {
+            if (!ShadPS4MatchIdHelper.TryNormalize(matchId, out var normalizedMatchId))
+            {
+                return false;
+            }
+
+            var customDataStore = PlayniteAchievementsPlugin.Instance?.GameCustomDataStore;
+            if (customDataStore == null)
+            {
+                return false;
+            }
+
+            customDataStore.Update(gameId, customData =>
+            {
+                customData.ShadPS4MatchIdOverride = normalizedMatchId;
+            });
+
+            persistSettingsForUi?.Invoke();
+            logger?.Info($"Set ShadPS4 match ID override for '{gameName}' to {normalizedMatchId}");
+            return true;
+        }
+
+        internal static bool TryClearMatchIdOverride(Guid gameId, string gameName, Action persistSettingsForUi, ILogger logger)
+        {
+            var customDataStore = PlayniteAchievementsPlugin.Instance?.GameCustomDataStore;
+            if (customDataStore == null ||
+                !customDataStore.TryLoad(gameId, out var customData) ||
+                string.IsNullOrWhiteSpace(customData.ShadPS4MatchIdOverride))
+            {
+                return false;
+            }
+
+            customDataStore.Update(gameId, data =>
+            {
+                data.ShadPS4MatchIdOverride = null;
+            });
+
+            persistSettingsForUi?.Invoke();
+            logger?.Info($"Cleared ShadPS4 match ID override for '{gameName}'");
+            return true;
+        }
+
+        /// <summary>
+        /// Checks if any game action uses a ShadPS4 emulator.
+        /// Checks by: 1) Path matching settings, 2) Emulator name containing "shadps4"
+        /// </summary>
+        private bool UsesShadPS4Emulator(Game game)
+        {
+            if (game?.GameActions == null) return false;
+
+            // Get settings root for comparison and normalize to likely emulator install folder.
+            var configuredRootPath = ShadPS4PathResolver.ResolveConfiguredRootPath(_providerSettings?.GameDataPath);
+            var shadps4InstallFolder = ResolveInstallFolderFromConfiguredRoot(configuredRootPath);
+
+            foreach (var action in game.GameActions)
+            {
+                if (action?.Type == GameActionType.Emulator && action.EmulatorId != Guid.Empty)
+                {
+                    var emulator = _playniteApi?.Database?.Emulators?.Get(action.EmulatorId);
+                    if (emulator == null || string.IsNullOrWhiteSpace(emulator.InstallDir))
+                    {
+                        continue;
+                    }
+
+                    // Check by emulator name (more reliable than path matching)
+                    if (IsShadps4Emulator(emulator))
+                    {
+                        return true;
+                    }
+
+                    // Also check by path matching settings (if settings path is configured)
+                    if (!string.IsNullOrWhiteSpace(shadps4InstallFolder) &&
+                        PathsEqual(emulator.InstallDir, shadps4InstallFolder))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        private static string ResolveInstallFolderFromConfiguredRoot(string configuredRootPath)
+        {
+            if (string.IsNullOrWhiteSpace(configuredRootPath))
+            {
+                return null;
+            }
+
+            var trimmedRoot = configuredRootPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            return string.Equals(Path.GetFileName(trimmedRoot), "user", StringComparison.OrdinalIgnoreCase)
+                ? Path.GetDirectoryName(trimmedRoot) ?? trimmedRoot
+                : trimmedRoot;
+        }
+
+        private static bool PathsEqual(string path1, string path2)
+        {
+            if (string.IsNullOrWhiteSpace(path1) || string.IsNullOrWhiteSpace(path2))
+            {
+                return false;
+            }
+
+            try
+            {
+                var full1 = Path.GetFullPath(path1.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+                var full2 = Path.GetFullPath(path2.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+                return string.Equals(full1, full2, StringComparison.OrdinalIgnoreCase);
+            }
+            catch
+            {
+                return string.Equals(path1.Trim(), path2.Trim(), StringComparison.OrdinalIgnoreCase);
+            }
+        }
+
+        /// <summary>
+        /// Extracts the PS4 title ID from the game's install directory path.
+        /// PS4 title IDs follow pattern: AAAA12345 (e.g., CUSA00432)
+        /// </summary>
+        private string ExtractTitleIdFromGame(Game game)
+        {
+            var rawInstallDir = game?.InstallDirectory;
+            var installDir = ExpandGamePath(game, rawInstallDir);
+
+            if (string.IsNullOrWhiteSpace(installDir))
+            {
+                return null;
+            }
+
+            // Search for title ID pattern in the path
+            var match = TitleIdPattern.Match(installDir);
+            if (match.Success)
+            {
+                return ShadPS4MatchIdHelper.Normalize(match.Groups[1].Value);
+            }
+
+            return null;
+        }
+
+        internal Dictionary<string, string> GetOrBuildTitleCache()
+        {
+            lock (_cacheLock)
+            {
+                if (_titleCache != null)
+                {
+                    return _titleCache;
+                }
+                _titleCache = BuildTitleIdCache();
+                return _titleCache;
+            }
+        }
+
+        internal void ClearTitleCache()
+        {
+            lock (_cacheLock)
+            {
+                _titleCache = null;
+            }
+        }
+
+        /// <summary>
+        /// Builds a cache of title ID to trophy data directory path.
+        /// Cache structure: title_id (e.g., "CUSA00432") -> full path to game_data directory
+        /// </summary>
+        private Dictionary<string, string> BuildTitleIdCache()
+        {
+            var cache = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+            var gameDataPath = GetGameDataPath();
+            if (string.IsNullOrWhiteSpace(gameDataPath))
+            {
+                return cache;
+            }
+
+            if (!Directory.Exists(gameDataPath))
+            {
+                return cache;
+            }
+
+            try
+            {
+                var titleDirectories = Directory.GetDirectories(gameDataPath);
+                foreach (var titleDir in titleDirectories)
+                {
+                    var titleId = Path.GetFileName(titleDir);
+                    if (string.IsNullOrWhiteSpace(titleId))
+                    {
+                        continue;
+                    }
+
+                    // Verify trophy data exists
+                    var xmlPath = Path.Combine(titleDir, "trophyfiles", "trophy00", "Xml", "TROP.XML");
+                    if (File.Exists(xmlPath))
+                    {
+                        cache[titleId.ToUpperInvariant()] = titleDir;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger?.Error(ex, "[ShadPS4] Failed to enumerate title directories.");
+            }
+
+            return cache;
+        }
+
+        /// <summary>
+        /// Expands path variables in game paths using Playnite's variable expansion.
+        /// </summary>
+        internal string ExpandGamePath(Game game, string path)
+        {
+            return PathExpansion.ExpandGamePath(_playniteApi, game, path);
+        }
+
+        public Task<RebuildPayload> RefreshAsync(
+            IReadOnlyList<Game> gamesToRefresh,
+            Action<Game> onGameStarting,
+            Func<Game, GameAchievementData, Task> onGameCompleted,
+            CancellationToken cancel)
+        {
+            return _scanner.RefreshAsync(gamesToRefresh, onGameStarting, onGameCompleted, cancel);
+        }
+
+        /// <inheritdoc />
+        public IProviderSettings GetSettings() => _providerSettings;
+
+        /// <inheritdoc />
+        public void ApplySettings(IProviderSettings settings)
+        {
+            if (settings is ShadPS4Settings shadps4Settings)
+            {
+                _providerSettings.CopyFrom(shadps4Settings);
+            }
+        }
+
+        /// <inheritdoc />
+        public ProviderSettingsViewBase CreateSettingsView() => new ShadPS4SettingsView(_playniteApi);
+
+        /// <summary>
+        /// Gets the configured shadPS4 AppData directory when the settings path points to one.
+        /// </summary>
+        internal string GetAppDataPath()
+        {
+            return ShadPS4PathResolver.ResolveConfiguredAppDataPath(_providerSettings?.GameDataPath);
+        }
+
+        /// <summary>
+        /// Discovers the shadPS4 user ID by scanning the home directory.
+        /// Defaults to "1000" if no users are found.
+        /// </summary>
+        internal string GetUserId(string appDataPath = null)
+        {
+            return ShadPS4PathResolver.DiscoverUserId(appDataPath ?? GetAppDataPath());
+        }
+
+        /// <summary>
+        /// Returns the per-user trophy XML directory path: home/{userId}/trophy/
+        /// </summary>
+        internal string GetTrophyUserPath(string appDataPath = null)
+        {
+            var basePath = appDataPath ?? GetAppDataPath();
+            return string.IsNullOrWhiteSpace(basePath)
+                ? null
+                : ShadPS4PathResolver.GetTrophyUserPath(basePath, GetUserId(basePath));
+        }
+
+        /// <summary>
+        /// Returns the shared trophy base directory path: trophy/
+        /// Contains subdirectories per npcommid with Xml/ and Icons/.
+        /// </summary>
+        internal string GetTrophyBasePath(string appDataPath = null)
+        {
+            var basePath = appDataPath ?? GetAppDataPath();
+            return ShadPS4PathResolver.GetTrophyBasePath(basePath);
+        }
+
+        internal Dictionary<string, string> GetOrBuildNpCommIdCache()
+        {
+            lock (_npCommIdCacheLock)
+            {
+                if (_npCommIdCache != null)
+                {
+                    return _npCommIdCache;
+                }
+                _npCommIdCache = BuildNpCommIdCache();
+                return _npCommIdCache;
+            }
+        }
+
+        internal void ClearNpCommIdCache()
+        {
+            lock (_npCommIdCacheLock)
+            {
+                _npCommIdCache = null;
+            }
+        }
+
+        /// <summary>
+        /// Builds a cache of npcommid to per-user trophy XML path.
+        /// Scans home/{userId}/trophy/ for XML files named by npcommid.
+        /// </summary>
+        private Dictionary<string, string> BuildNpCommIdCache()
+        {
+            var cache = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+            var userTrophyPath = GetTrophyUserPath();
+            if (string.IsNullOrWhiteSpace(userTrophyPath) || !Directory.Exists(userTrophyPath))
+            {
+                return cache;
+            }
+
+            try
+            {
+                var files = Directory.GetFiles(userTrophyPath, "*.xml");
+                foreach (var file in files)
+                {
+                    var npcommid = ShadPS4MatchIdHelper.Normalize(Path.GetFileNameWithoutExtension(file));
+                    if (ShadPS4MatchIdHelper.GetKind(npcommid) == ShadPS4MatchIdKind.NpCommId)
+                    {
+                        cache[npcommid] = file;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger?.Error(ex, "[ShadPS4] Failed to enumerate new-format trophy files.");
+            }
+
+            return cache;
+        }
+
+        /// <summary>
+        /// Resolves the npcommid for a game by parsing its sce_sys/npbind.dat file.
+        /// </summary>
+        internal string ResolveNpCommIdForGame(Game game)
+        {
+            var rawInstallDir = game?.InstallDirectory;
+            var installDir = ExpandGamePath(game, rawInstallDir);
+            if (string.IsNullOrWhiteSpace(installDir)) return null;
+
+            var searchDirs = new List<string> { installDir };
+
+            var normalized = installDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            var parentDir = Path.GetDirectoryName(normalized);
+            if (!string.IsNullOrWhiteSpace(parentDir) && !PathsEqual(parentDir, installDir))
+            {
+                searchDirs.Add(parentDir);
+            }
+
+            foreach (var dir in searchDirs)
+            {
+                var npbindPath = Path.Combine(dir, "sce_sys", "npbind.dat");
+                if (File.Exists(npbindPath))
+                {
+                    return ExtractNpCommIdFromNpbind(npbindPath);
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Extracts the first npcommid from a binary npbind.dat file
+        /// by searching for the NPWR pattern in raw bytes.
+        /// </summary>
+        private string ExtractNpCommIdFromNpbind(string npbindPath)
+        {
+            try
+            {
+                var bytes = File.ReadAllBytes(npbindPath);
+                var content = Encoding.ASCII.GetString(bytes);
+                var match = System.Text.RegularExpressions.Regex.Match(
+                    content,
+                    @"(NPWR\d{5}_\d{2})",
+                    System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                if (match.Success)
+                {
+                    return ShadPS4MatchIdHelper.Normalize(match.Groups[1].Value);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger?.Debug(ex, $"[ShadPS4] Failed to parse npbind.dat at '{npbindPath}'");
+            }
+            return null;
+        }
+    }
+}
+
+
+
+
+
+
